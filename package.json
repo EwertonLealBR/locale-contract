@@ -31,9 +31,9 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/projetocortesoficial/locale-contract.git"
+    "url": "git+https://github.com/EwertonLealBR/locale-contract.git"
   },
   "bugs": {
-    "url": "https://github.com/projetocortesoficial/locale-contract/issues"
+    "url": "https://github.com/EwertonLealBR/locale-contract/issues"
   }
 }
