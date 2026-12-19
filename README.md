@@ -1,0 +1,105 @@
+# locale-contract
+
+[Português do Brasil](README.pt-BR.md)
+
+A translation can keep every JSON key and still break interpolation. Check a pull request locally before an AI translation changes `{city}` into `{{city}}`, drops a second `{count}` or disables escaping in `{{user.name}}`.
+
+| Source | Translation | Result |
+| --- | --- | --- |
+| `Ship to {city}` | `Enviar para {{city}}` | `syntax-changed` |
+| `Hello {{name}}` | `Olá {{- name}}` | `escaping-changed` |
+| `Use %1$s for %2$d%% off` | `Ganhe %2$d%% de desconto com %1$s` | Pass |
+| `%s sent %d items` | `%d itens enviados por %s` | Two `format-changed` findings |
+
+## Try it from a checkout
+
+Node.js 20 or newer. No install, network connection, model or API key required.
+
+```sh
+node bin/locale-contract.js examples/en.json examples/pt-BR.json
+# 7 string pairs checked, 0 findings
+```
+
+Run this second command separately. The intentionally broken file exits with status 1.
+
+```sh
+node bin/locale-contract.js --redact examples/en.json examples/pt-BR.broken.json
+```
+
+```text
+syntax-changed 1
+format-changed 2
+placeholder-missing 2
+placeholder-added 1
+escaping-changed 1
+7 string pairs checked, 7 findings
+```
+
+Omit `--redact` to locate each problem. One line from that report looks like this.
+
+```text
+syntax-changed "/checkout/delivery" {"slot":"city","sourceOffset":8,"targetOffset":23,"from":"brace","to":"i18next"}
+```
+
+In this example, restore `{city}` in the translated message. Keep the Portuguese word order. Recheck the file after editing. The checker never writes translations or sends them to a provider.
+
+## Use in CI
+
+```text
+locale-contract [--json] [--redact] [--allow-extra] [--allow-numbered] [--no-printf] SOURCE.json TARGET.json
+```
+
+From the project directory, invoke the command as `node bin/locale-contract.js`. Use `--` before paths beginning with a hyphen.
+
+| Exit | Meaning | Suggested action |
+| --- | --- | --- |
+| 0 | No findings for the checks performed | Verify `checked` is the number of string pairs you expected |
+| 1 | Contract differences or unsupported message syntax | Review the paths and rerun |
+| 2 | Bad arguments or unreadable, oversized or invalid input | Check stderr and fix the input |
+
+`--json` writes one object to stdout with `checked`, `total`, `counts` and `issues`. Errors with exit 2 go to stderr. Paths use [JSON Pointer](https://www.rfc-editor.org/rfc/rfc6901), including array indices. Offsets count UTF-16 code units from zero inside each decoded message. The report omits full message bodies and formatter options. Paths and variable names may themselves contain private text. Use `--redact` in shared logs to keep only counts.
+
+```sh
+node bin/locale-contract.js --json --redact examples/en.json examples/pt-BR.json
+# {"checked":7,"total":0,"counts":{}}
+```
+
+## Library
+
+```js
+import { compareLocales, parseCatalog } from './src/index.js';
+
+const source = parseCatalog('{"notice":"%s has %d files"}');
+const target = { notice: '%2$d arquivos de %1$s' };
+const report = compareLocales(source, target, { allowNumbered: true });
+console.log(report); // { checked: 1, issues: [] }
+```
+
+`parseCatalog(text)` rejects malformed JSON, duplicate keys (even escaped ones) and non-object roots. Use it before ordinary JSON parsing discards duplicate keys. `compareLocales` accepts parsed JSON objects, leaves them unchanged and returns findings instead of throwing for translation differences.
+
+| CLI | API option | Effect when enabled |
+| --- | --- | --- |
+| `--allow-extra` | `allowExtra` | Ignore extra object keys. Array lengths remain strict. |
+| `--allow-numbered` | `allowNumbered` | Allow conversion between implicit and numbered printf arguments when their slots and formats agree. Check support in your runtime first. |
+| `--no-printf` | `noPrintf` | Skip printf and `%%` checks. `%{name}` remains a brace token. Useful for strings containing URL escapes or literal percentages. |
+
+## What gets compared
+
+* Nested objects, arrays by index, empty translations, value types and changed scalar metadata. A missing subtree produces one finding. Only matched string pairs count towards `checked`.
+* Exact occurrence counts for `{name}`, `${name}`, `%{name}` and `{{name}}`. Dotted, numeric and Unicode names are supported. Matching prioritizes exact tokens, then same-dialect tokens, then matching names across dialects.
+* [i18next interpolation](https://www.i18next.com/translation-function/interpolation) with default delimiters, the `{{- name}}` unescape marker and [formatter suffixes](https://www.i18next.com/translation-function/formatting). Formatter text after the comma is compared literally after trimming outer whitespace.
+* A [printf](https://man7.org/linux/man-pages/man3/printf.3.html) subset including `%s`, `%02d`, `%.2f`, `%1$s`, named `%(user)s` and `%%`. Numbered slots start at 1 with no gaps. Named and explicitly indexed tokens can move. Sequential tokens consume arguments in order. Switching two identical `%s` tokens cannot be detected.
+
+### Boundaries
+
+Use UTF-8 JSON objects with up to 128 container levels, at most 8 MiB per CLI file. Processing is in memory. JSON numbers follow JavaScript precision. Empty catalogs can match with zero checked strings.
+
+Literal braces, nested ICU plurals and custom delimiters are outside this grammar. Unsupported braces, mixed printf addressing and dynamic printf width or precision can produce `invalid-source` or `invalid-target`. A malformed message stops token comparison for that pair. Unrecognized percent sequences can pass as text or resemble tokens. This tool checks a contract, leaving language quality, plural rules and runtime-specific format validity to other tests.
+
+## Why this check exists
+
+[Kestra #17790](https://github.com/kestra-io/kestra/issues/17790) reported generated single-brace placeholders turning into double braces. [Open Notebook #1159](https://github.com/lfnovo/open-notebook/issues/1159) described the reverse migration escaping key checks. [Superset #44551](https://github.com/apache/superset/issues/44551) documented broken printf placeholders, including Brazilian Portuguese cases. These historical reports inspired synthetic JSON fixtures. Superset's gettext files would need conversion first.
+
+For broader file-format and plural validation, see [i18n-validate](https://github.com/i18n-agent/i18n-validate). This project focuses on mixed placeholder contracts in JSON and a small API you can embed in Node tests.
+
+Run `node --test` to verify the examples and regression suite. [Contributing](CONTRIBUTING.md) includes specific ways to extend coverage.

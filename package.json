@@ -1,0 +1,39 @@
+{
+  "name": "locale-contract",
+  "version": "0.1.0",
+  "description": "Compare interpolation contracts in JSON translations before shipping AI-generated locale changes.",
+  "keywords": [
+    "i18n",
+    "i18next",
+    "translation",
+    "localization",
+    "printf",
+    "cli",
+    "llm"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "exports": "./src/index.js",
+  "bin": {
+    "locale-contract": "./bin/locale-contract.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "examples",
+    "README.pt-BR.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/projetocortesoficial/locale-contract.git"
+  },
+  "bugs": {
+    "url": "https://github.com/projetocortesoficial/locale-contract/issues"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "checkout": {
+    "welcome": "Welcome, {{user.name}}!",
+    "delivery": "Ship to {city} before {day}",
+    "price": "Total {{amount, currency(BRL)}}",
+    "discount": "Use %1$s for %2$d%% off",
+    "inventory": "%(sku)s has %(count)d items"
+  },
+  "help": ["Contact {support} via {{channel}}", "Order %s, step %d"]
+}
