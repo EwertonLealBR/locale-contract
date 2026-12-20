@@ -21,3 +21,34 @@ jobs:
         with:
           node-version: ${{ matrix.version }}
       - run: node --test
+  action:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the corrected translation
+        uses: ./
+        id: clean
+        with:
+          source: examples/en.json
+          target: examples/pt-BR.json
+      - name: Expect seven differences in the broken translation
+        uses: ./
+        id: broken
+        continue-on-error: true
+        with:
+          source: examples/en.json
+          target: examples/pt-BR.broken.json
+      - name: Verify action results and output counts
+        env:
+          VALID: ${{ steps.clean.outputs.checked }}
+          CLEAN: ${{ steps.clean.outputs.findings }}
+          OUTCOME: ${{ steps.broken.outcome }}
+          BROKEN: ${{ steps.broken.outputs.findings }}
+        run: |
+          test "$VALID" = 7
+          test "$CLEAN" = 0
+          test "$OUTCOME" = failure
+          test "$BROKEN" = 7

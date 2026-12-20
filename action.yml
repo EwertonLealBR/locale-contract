@@ -1,0 +1,29 @@
+name: Locale Contract for JSON translations
+description: Compare JSON placeholders and escaping across locales without printing translated text
+inputs:
+  source:
+    description: Source catalog path, relative to the checked-out workspace
+    required: true
+  target:
+    description: Translated catalog path, relative to the checked-out workspace
+    required: true
+  allow-extra:
+    description: Allow extra keys in translated objects
+    default: 'false'
+  allow-numbered:
+    description: Permit equivalent numbered printf conversions
+    default: 'false'
+  no-printf:
+    description: Skip printf checks
+    default: 'false'
+outputs:
+  checked:
+    description: Number of string pairs checked
+  findings:
+    description: Number of contract differences
+runs:
+  using: node24
+  main: action.mjs
+branding:
+  icon: check-square
+  color: green
