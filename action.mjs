@@ -35,7 +35,8 @@ function run() {
     {
       allowExtra: flag('ALLOW-EXTRA'),
       allowNumbered: flag('ALLOW-NUMBERED'),
-      noPrintf: flag('NO-PRINTF')
+      noPrintf: flag('NO-PRINTF'),
+      pipeForms: flag('PIPE-FORMS')
     }
   );
 
