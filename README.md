@@ -43,6 +43,19 @@ syntax-changed "/checkout/delivery" {"slot":"city","sourceOffset":8,"targetOffse
 
 In this example, restore `{city}` in the translated message. Keep the Portuguese word order. Recheck the file after editing. The checker never writes translations or sends them to a provider.
 
+## Catch a placeholder moved between plural forms
+
+With `{n} file|{n} files` and `arquivo|{n} + {n} arquivos`, the total number of slots matches. The singular lost its number. If your application splits on every literal `|` and both languages require the same forms in the same order, enable `--pipe-forms`.
+
+```sh
+node bin/locale-contract.js --pipe-forms en.json pt.json
+node bin/locale-contract.js --pipe-forms --preflight en.json
+```
+
+Use `{ pipeForms: true }` in either JavaScript API or `pipe-forms: 'true'` in the action's `with` block on v0.4.0 or later. By default a pipe is ordinary text. A count mismatch produces `form-count-changed`. Each form gets its own printf argument list. Reports count the string once, number forms from 1 and keep offsets relative to the entire string. Empty forms and more than 128 forms are invalid.
+
+This is a positional check. Leave it off for translated messages with different plural categories, literal or escaped pipes, or expressions containing pipes. It does not evaluate plural rules or detect unchanged English prose.
+
 ## Check coverage before blocking pull requests
 
 ```sh
@@ -71,13 +84,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: EwertonLealBR/locale-contract@722645b30f774cb71bf43248bad7bebac6440673
+      - uses: EwertonLealBR/locale-contract@01f951fc8b2df97b6c0a45eeb1d8e890863cc443
         with:
           source: locales/en.json
           target: locales/pt-BR.json
 ```
 
-Supply regular files inside the workspace. Absolute paths, parent traversal and symbolic links are refused. The action fails on differences, invalid input or a comparison with zero string pairs. Optional inputs `allow-extra`, `allow-numbered` and `no-printf` take the strings `'true'` and `'false'`. Use the CLI locally to inspect individual keys.
+Supply regular files inside the workspace. Absolute paths, parent traversal and symbolic links are refused. The action fails on differences, invalid input or a comparison with zero string pairs. Optional inputs `allow-extra`, `allow-numbered`, `no-printf` and `pipe-forms` take the strings `'true'` and `'false'`. Use the CLI locally to inspect individual keys.
 
 ### Verify against i18next
 
@@ -93,7 +106,7 @@ Expect three lines showing the matching case, `escaping-changed` and `syntax-cha
 ## Use in CI
 
 ```text
-locale-contract [--json] [--redact] [--allow-extra] [--allow-numbered] [--no-printf] SOURCE.json TARGET.json
+locale-contract [--json] [--redact] [--allow-extra] [--allow-numbered] [--no-printf] [--pipe-forms] SOURCE.json TARGET.json
 ```
 
 From the project directory, invoke the command as `node bin/locale-contract.js`. Use `--` before paths beginning with a hyphen.
@@ -129,6 +142,7 @@ console.log(report); // { checked: 1, issues: [] }
 | `--allow-extra` | `allowExtra` | Ignore extra object keys. Array lengths remain strict. |
 | `--allow-numbered` | `allowNumbered` | Allow conversion between implicit and numbered printf arguments when their slots and formats agree. Check support in your runtime first. |
 | `--no-printf` | `noPrintf` | Skip printf and `%%` checks. `%{name}` remains a brace token. Useful for strings containing URL escapes or literal percentages. |
+| `--pipe-forms` | `pipeForms` | Check corresponding forms separately when every pipe is a separator. |
 
 ## What gets compared
 

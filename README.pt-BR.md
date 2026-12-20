@@ -43,6 +43,19 @@ syntax-changed "/checkout/delivery" {"slot":"city","sourceOffset":8,"targetOffse
 
 Nesse caso, restaure `{city}` e mantenha a ordem natural da frase em português. Depois, rode a verificação novamente. A ferramenta só lê os arquivos locais.
 
+## Detectar uma variável que saiu do singular e foi parar no plural
+
+Em `{n} file|{n} files` e `arquivo|{n} + {n} arquivos`, a variável aparece duas vezes em cada mensagem. Mesmo assim, o singular perdeu o número. Use `--pipe-forms` quando o aplicativo separa as formas a cada `|` e os dois idiomas exigem as mesmas formas na mesma ordem.
+
+```sh
+node bin/locale-contract.js --pipe-forms en.json pt.json
+node bin/locale-contract.js --pipe-forms --preflight en.json
+```
+
+Use `{ pipeForms: true }` nas duas funções de verificação em JavaScript ou `pipe-forms: 'true'` em `with` na Action a partir da v0.4.0. Por padrão, a barra vertical é texto comum. Se a quantidade de formas mudar, o código será `form-count-changed`. Cada forma reinicia os argumentos de printf. A mensagem conta uma vez no relatório. As formas começam em 1 e as posições consideram o texto inteiro. Formas vazias ou mais de 128 formas são inválidas.
+
+Deixe a opção desligada se os idiomas usarem categorias de plural diferentes, barras verticais literais ou escapadas, ou expressões com barras verticais. A ferramenta não avalia regras de plural nem identifica frases mantidas em inglês.
+
 ## Testar a compatibilidade antes de bloquear alterações
 
 ```sh
@@ -71,13 +84,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: EwertonLealBR/locale-contract@722645b30f774cb71bf43248bad7bebac6440673
+      - uses: EwertonLealBR/locale-contract@01f951fc8b2df97b6c0a45eeb1d8e890863cc443
         with:
           source: locales/en.json
           target: locales/pt-BR.json
 ```
 
-Use arquivos comuns dentro do projeto. Caminhos absolutos, segmentos de pasta superior e links simbólicos são recusados. A ação falha se encontrar divergências, entrada inválida ou nenhum par de textos para comparar. As opções `allow-extra`, `allow-numbered` e `no-printf` aceitam `'true'` e `'false'`. Para consultar as chaves, use a CLI localmente.
+Use arquivos comuns dentro do projeto. Caminhos absolutos, segmentos de pasta superior e links simbólicos são recusados. A ação falha se encontrar divergências, entrada inválida ou nenhum par de textos para comparar. As opções `allow-extra`, `allow-numbered`, `no-printf` e `pipe-forms` aceitam `'true'` e `'false'`. Para consultar as chaves, use a CLI localmente.
 
 ### Conferir com o i18next
 
@@ -93,7 +106,7 @@ As três linhas mostram o exemplo correto e os problemas `escaping-changed` e `s
 ## Como usar em integração contínua
 
 ```text
-locale-contract [--json] [--redact] [--allow-extra] [--allow-numbered] [--no-printf] ORIGINAL.json TRADUCAO.json
+locale-contract [--json] [--redact] [--allow-extra] [--allow-numbered] [--no-printf] [--pipe-forms] ORIGINAL.json TRADUCAO.json
 ```
 
 No repositório, use `node bin/locale-contract.js` para chamar o programa. Antes de caminhos que começam com hífen, passe `--`.
@@ -129,6 +142,7 @@ console.log(relatorio); // { checked: 1, issues: [] }
 | `--allow-extra` | `allowExtra` | Aceitar chaves adicionais em objetos, preservando o tamanho dos arrays. |
 | `--allow-numbered` | `allowNumbered` | Permitir alternância entre printf sequencial e numerado se posições e formatos coincidirem. Confira se o aplicativo aceita os dois formatos. |
 | `--no-printf` | `noPrintf` | Ignorar printf e `%%` em textos com URLs ou porcentagens literais. `%{nome}` continua sendo verificado. |
+| `--pipe-forms` | `pipeForms` | Comparar as formas correspondentes quando toda barra vertical for separador. |
 
 ## O que a ferramenta confere
 
