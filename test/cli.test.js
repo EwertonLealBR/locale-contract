@@ -31,6 +31,22 @@ function fixture(t, data) {
   return file;
 }
 
+test('pipe forms work with comparison, preflight and redacted JSON', t => {
+  const a = fixture(t, '{"PRIVATE":"one|{items} files"}');
+  const b = fixture(t, '{"PRIVATE":"{items} arquivo|arquivos"}');
+  assert.equal(run(a, b).status, 0);
+  const result = run('--pipe-forms', '--json', a, b);
+  assert.equal(result.status, 1);
+  assert.deepEqual(JSON.parse(result.stdout).issues.map(i => i.form), [1, 2]);
+  const redacted = run('--pipe-forms', '--json', '--redact', a, b);
+  assert.equal(redacted.status, 1);
+  assert.doesNotMatch(redacted.stdout + redacted.stderr, /PRIVATE|items|arquivo|form|offset/i);
+  const empty = fixture(t, '{"PRIVATE":"one| "}');
+  const checked = run('--pipe-forms', '--preflight', '--json', empty);
+  assert.equal(checked.status, 1);
+  assert.equal(JSON.parse(checked.stdout).issues[0].reason, 'empty-form');
+});
+
 test('clean example succeeds and documents the number of compared strings', () => {
   const result = run('--json', '--', source, ok);
   assert.equal(result.status, 0);
