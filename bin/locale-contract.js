@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 import { readFileSync, statSync } from 'node:fs';
-import { compareLocales, parseCatalog } from '../src/index.js';
+import { compareLocales, parseCatalog, preflightCatalog } from '../src/index.js';
 
-const usage = 'Usage: locale-contract [options] SOURCE.json TARGET.json';
+const usage = 'Usage: locale-contract [options] SOURCE.json TARGET.json\n' +
+  '       locale-contract --preflight [--json] [--redact] [--no-printf] CATALOG.json';
 const help = [
   usage,
   '',
   '  --json            Write one JSON report',
+  '  --preflight       Check syntax coverage of a single catalog',
   '  --redact          Only print totals and counts by code',
   '  --allow-extra     Ignore extra object keys (arrays remain strict)',
   '  --allow-numbered  Accept conversions between sequential and indexed printf',
@@ -58,18 +60,22 @@ function main(args) {
     else if (arg === '--help') {
       console.log(help);
       return 0;
-    } else if (['--json', '--redact', '--allow-extra', '--allow-numbered', '--no-printf'].includes(arg)) {
+    } else if (['--json', '--redact', '--allow-extra', '--allow-numbered', '--no-printf', '--preflight'].includes(arg)) {
       flags.add(arg);
     } else throw new Error(usage);
   }
-  if (paths.length !== 2) throw new Error(usage);
+  const single = flags.has('--preflight');
+  if (paths.length !== (single ? 1 : 2)) throw new Error(usage);
+  if (single && (flags.has('--allow-extra') || flags.has('--allow-numbered'))) throw new Error(usage);
   const source = read(paths[0], 'source');
-  const target = read(paths[1], 'target');
-  const { checked, issues } = compareLocales(source, target, {
+  const options = {
     allowExtra: flags.has('--allow-extra'),
     allowNumbered: flags.has('--allow-numbered'),
     noPrintf: flags.has('--no-printf')
-  });
+  };
+  const { checked, issues } = single
+    ? preflightCatalog(source, options)
+    : compareLocales(source, read(paths[1], 'target'), options);
   const counts = {};
   for (const { code } of issues) counts[code] = (counts[code] ?? 0) + 1;
   const summary = { checked, total: issues.length, counts };
@@ -84,7 +90,7 @@ function main(args) {
         console.log(code + ' ' + encode(path) + (Object.keys(details).length ? ' ' + encode(details) : ''));
       }
     }
-    console.log(checked + ' string pairs checked, ' + issues.length + ' findings');
+    console.log(checked + (single ? ' strings' : ' string pairs') + ' checked, ' + issues.length + ' findings');
   }
   return issues.length ? 1 : 0;
 }

@@ -43,6 +43,17 @@ syntax-changed "/checkout/delivery" {"slot":"city","sourceOffset":8,"targetOffse
 
 In this example, restore `{city}` in the translated message. Keep the Portuguese word order. Recheck the file after editing. The checker never writes translations or sends them to a provider.
 
+## Check coverage before blocking pull requests
+
+```sh
+node bin/locale-contract.js --preflight --json --redact examples/en.json
+# {"checked":7,"total":0,"counts":{}}
+```
+
+Run once per catalog. `preflightCatalog(catalog)` scans each string once and reports at most one syntax finding per path. `invalid-source` means the scanner cannot interpret that string, for example a nested ICU plural. Check the grammar before treating it as a translation error. `no-strings` means there was nothing to test. Both exit 1. File or flag errors exit 2. Use `--no-printf` for catalogs that do not interpret printf. The pair-only options `--allow-extra` and `--allow-numbered` are rejected here.
+
+A clean preflight only establishes grammar coverage. Even `pt-BR.broken.json` passes on its own. The two-file command is still needed to catch the seven translation differences.
+
 ## Check a pull request with GitHub Actions
 
 Save this as `.github/workflows/locales.yml` and change the two file paths. The action runs on the hosted runner without installing the CLI. It prints aggregate counts and returns `checked` and `findings` outputs. Keep workflow permissions read-only and avoid passing secrets.

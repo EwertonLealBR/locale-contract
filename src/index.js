@@ -75,6 +75,28 @@ function pointer(path, key) {
   return path + '/' + key.replaceAll('~', '~0').replaceAll('/', '~1');
 }
 
+/** Check grammar coverage once per string before enabling pair comparisons. */
+export function preflightCatalog(source, options = {}) {
+  if (kind(source) !== 'object') throw new TypeError('Expected a JSON object');
+  const issues = [];
+  let checked = 0;
+  function visit(value, path, depth) {
+    if (depth > 128) throw new RangeError('Catalog depth exceeds 128');
+    if (typeof value === 'string') {
+      checked++;
+      const result = scan(value, options);
+      if (result.reason) issues.push({ path, code: 'invalid-source', ...result });
+    } else if (value !== null && typeof value === 'object') {
+      const keys = Object.keys(value);
+      if (!Array.isArray(value)) keys.sort();
+      for (const key of keys) visit(value[key], pointer(path, key), depth + 1);
+    }
+  }
+  visit(source, '', 0);
+  if (!checked) issues.push({ path: '', code: 'no-strings' });
+  return { checked, issues };
+}
+
 /**
  * Compare JSON objects with string leaves and optional scalar metadata.
  * Each structural mismatch stops comparison at the affected subtree.

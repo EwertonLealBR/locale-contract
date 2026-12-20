@@ -43,6 +43,17 @@ syntax-changed "/checkout/delivery" {"slot":"city","sourceOffset":8,"targetOffse
 
 Nesse caso, restaure `{city}` e mantenha a ordem natural da frase em português. Depois, rode a verificação novamente. A ferramenta só lê os arquivos locais.
 
+## Testar a compatibilidade antes de bloquear alterações
+
+```sh
+node bin/locale-contract.js --preflight --json --redact examples/en.json
+# {"checked":7,"total":0,"counts":{}}
+```
+
+Rode uma vez por arquivo. A função `preflightCatalog(catalogo)` analisa cada texto uma vez e emite no máximo um alerta por caminho. `invalid-source` significa que o leitor não interpretou o trecho, como em um plural aninhado de ICU. Confira a sintaxe antes de atribuir o problema à tradução. `no-strings` indica ausência de textos. Ambos retornam 1. Erros de arquivo ou de opções retornam 2. Use `--no-printf` quando a aplicação não usar printf. As opções de comparação `--allow-extra` e `--allow-numbered` são recusadas nesse modo.
+
+Até `pt-BR.broken.json` passa sozinho. Para encontrar as sete diferenças de tradução, compare os dois arquivos.
+
 ## Verificar um pull request no GitHub Actions
 
 Salve este conteúdo em `.github/workflows/locales.yml` e ajuste os caminhos. A ação funciona sem instalar a CLI. Ela mostra só contagens e fornece as saídas `checked` e `findings`. Mantenha a permissão de leitura e não envie segredos.

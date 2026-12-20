@@ -38,6 +38,38 @@ test('clean example succeeds and documents the number of compared strings', () =
   assert.deepEqual(JSON.parse(result.stdout), { checked: 7, total: 0, counts: {}, issues: [] });
 });
 
+test('preflight checks one catalog once, including unsupported nested syntax', t => {
+  const path = fixture(t, JSON.stringify({ 'a/b~': ['Hello {city}', '{n, plural, one {A} other {B}}'], n: 5 }));
+  const result = run('--preflight', '--json', path);
+  assert.equal(result.status, 1);
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.checked, 2);
+  assert.equal(report.total, 1);
+  assert.equal(report.issues[0].path, '/a~1b~0/1');
+  assert.equal(report.issues[0].code, 'invalid-source');
+  const safe = run('--preflight', '--json', '--redact', path);
+  assert.deepEqual(JSON.parse(safe.stdout), { checked: 2, total: 1, counts: { 'invalid-source': 1 } });
+  assert.equal(safe.stderr, '');
+});
+
+test('preflight rejects empty input, duplicate keys and pair-only options', t => {
+  const empty = run('--preflight', '--json', fixture(t, '{"n":3}'));
+  assert.equal(empty.status, 1);
+  assert.deepEqual(JSON.parse(empty.stdout).counts, { 'no-strings': 1 });
+  assert.equal(run('--preflight', fixture(t, '{"x":1,"x":2}')).status, 2);
+  for (const args of [[], [source, ok], ['--allow-extra', ok], ['--allow-numbered', ok]]) {
+    assert.equal(run('--preflight', ...args).status, 2);
+  }
+});
+
+test('preflight separates grammar coverage from translation accuracy', t => {
+  assert.equal(run('--preflight', broken).status, 0);
+  const url = fixture(t, '{"link":"%2$s"}');
+  assert.equal(run('--preflight', url).status, 1);
+  assert.equal(run('--preflight', '--no-printf', url).status, 0);
+  assert.match(run('--preflight', source).stdout, /7 strings checked, 0 findings/);
+});
+
 test('one report contains seven independent findings from the broken fixture', () => {
   const result = run('--json', source, broken);
   assert.equal(result.status, 1);

@@ -1,6 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compareLocales, parseCatalog } from 'locale-contract';
+import { compareLocales, parseCatalog, preflightCatalog } from 'locale-contract';
+
+test('preflight checks each unsupported string once and leaves pair mode alone', () => {
+  const obj = Object.freeze({ hello: 'Olá {{name}}', invalid: '{', url: '%*s' });
+  const report = preflightCatalog(obj);
+  assert.equal(report.checked, 3);
+  assert.equal(report.issues.length, 2);
+  assert.equal(preflightCatalog(obj, { noPrintf: true }).issues.length, 1);
+  assert.equal(compareLocales(obj, obj).issues.length, 4);
+  assert.throws(() => preflightCatalog([]), TypeError);
+  const circular = {};
+  circular.self = circular;
+  assert.throws(() => preflightCatalog(circular), RangeError);
+});
 
 function findings(a, b, options) {
   return compareLocales({ message: a }, { message: b }, options).issues;
