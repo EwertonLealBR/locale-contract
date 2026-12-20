@@ -43,6 +43,42 @@ syntax-changed "/checkout/delivery" {"slot":"city","sourceOffset":8,"targetOffse
 
 In this example, restore `{city}` in the translated message. Keep the Portuguese word order. Recheck the file after editing. The checker never writes translations or sends them to a provider.
 
+## Check a pull request with GitHub Actions
+
+Save this as `.github/workflows/locales.yml` and change the two file paths. The action runs on the hosted runner without installing the CLI. It prints aggregate counts and returns `checked` and `findings` outputs. Keep workflow permissions read-only and avoid passing secrets.
+
+```yaml
+name: Translation check
+on: [pull_request]
+permissions:
+  contents: read
+jobs:
+  locales:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: EwertonLealBR/locale-contract@722645b30f774cb71bf43248bad7bebac6440673
+        with:
+          source: locales/en.json
+          target: locales/pt-BR.json
+```
+
+Supply regular files inside the workspace. Absolute paths, parent traversal and symbolic links are refused. The action fails on differences, invalid input or a comparison with zero string pairs. Optional inputs `allow-extra`, `allow-numbered` and `no-printf` take the strings `'true'` and `'false'`. Use the CLI locally to inspect individual keys.
+
+### Verify against i18next
+
+The [optional runtime check](examples/i18next.mjs) tests what i18next actually renders for escaped, unescaped and malformed interpolation. From a clean checkout on Node 22+:
+
+```sh
+npm install --ignore-scripts --no-save --no-package-lock i18next@27.2.15
+node examples/i18next.mjs
+```
+
+Expect three lines showing the matching case, `escaping-changed` and `syntax-changed`. The action and CLI work without i18next.
+
 ## Use in CI
 
 ```text

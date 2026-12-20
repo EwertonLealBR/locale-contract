@@ -1,6 +1,6 @@
 {
   "name": "locale-contract",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Compare interpolation contracts in JSON translations before shipping AI-generated locale changes.",
   "keywords": [
     "i18n",

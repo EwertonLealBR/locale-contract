@@ -43,6 +43,42 @@ syntax-changed "/checkout/delivery" {"slot":"city","sourceOffset":8,"targetOffse
 
 Nesse caso, restaure `{city}` e mantenha a ordem natural da frase em português. Depois, rode a verificação novamente. A ferramenta só lê os arquivos locais.
 
+## Verificar um pull request no GitHub Actions
+
+Salve este conteúdo em `.github/workflows/locales.yml` e ajuste os caminhos. A ação funciona sem instalar a CLI. Ela mostra só contagens e fornece as saídas `checked` e `findings`. Mantenha a permissão de leitura e não envie segredos.
+
+```yaml
+name: Translation check
+on: [pull_request]
+permissions:
+  contents: read
+jobs:
+  locales:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: EwertonLealBR/locale-contract@722645b30f774cb71bf43248bad7bebac6440673
+        with:
+          source: locales/en.json
+          target: locales/pt-BR.json
+```
+
+Use arquivos comuns dentro do projeto. Caminhos absolutos, segmentos de pasta superior e links simbólicos são recusados. A ação falha se encontrar divergências, entrada inválida ou nenhum par de textos para comparar. As opções `allow-extra`, `allow-numbered` e `no-printf` aceitam `'true'` e `'false'`. Para consultar as chaves, use a CLI localmente.
+
+### Conferir com o i18next
+
+O [exemplo opcional](examples/i18next.mjs) compara o diagnóstico com o texto que o i18next exibe. Numa cópia limpa do projeto com Node 22 ou superior, rode
+
+```sh
+npm install --ignore-scripts --no-save --no-package-lock i18next@27.2.15
+node examples/i18next.mjs
+```
+
+As três linhas mostram o exemplo correto e os problemas `escaping-changed` e `syntax-changed`. A ação e a CLI funcionam sem instalar o i18next.
+
 ## Como usar em integração contínua
 
 ```text
