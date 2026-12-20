@@ -3,7 +3,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { compareLocales, parseCatalog, preflightCatalog } from '../src/index.js';
 
 const usage = 'Usage: locale-contract [options] SOURCE.json TARGET.json\n' +
-  '       locale-contract --preflight [--json] [--redact] [--no-printf] CATALOG.json';
+  '       locale-contract --preflight [--json] [--redact] [--no-printf] [--pipe-forms] CATALOG.json';
 const help = [
   usage,
   '',
@@ -13,6 +13,7 @@ const help = [
   '  --allow-extra     Ignore extra object keys (arrays remain strict)',
   '  --allow-numbered  Accept conversions between sequential and indexed printf',
   '  --no-printf       Ignore printf and %% (still checks %{name})',
+  '  --pipe-forms      Compare each | separated form independently',
   '  --                Treat all following arguments as paths',
   '  --help            Show this help',
   '',
@@ -60,7 +61,7 @@ function main(args) {
     else if (arg === '--help') {
       console.log(help);
       return 0;
-    } else if (['--json', '--redact', '--allow-extra', '--allow-numbered', '--no-printf', '--preflight'].includes(arg)) {
+    } else if (['--json', '--redact', '--allow-extra', '--allow-numbered', '--no-printf', '--preflight', '--pipe-forms'].includes(arg)) {
       flags.add(arg);
     } else throw new Error(usage);
   }
@@ -71,7 +72,8 @@ function main(args) {
   const options = {
     allowExtra: flags.has('--allow-extra'),
     allowNumbered: flags.has('--allow-numbered'),
-    noPrintf: flags.has('--no-printf')
+    noPrintf: flags.has('--no-printf'),
+    pipeForms: flags.has('--pipe-forms')
   };
   const { checked, issues } = single
     ? preflightCatalog(source, options)

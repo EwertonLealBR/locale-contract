@@ -31,6 +31,17 @@ function invoke(t, left, right, options = {}, setup) {
 const a = '{"PRIVATE":"Welcome {{name}}"}';
 const b = '{"PRIVATE":"Olá {{name}}"}';
 
+test('pipe forms require explicit opt-in and never expose a key or variable', t => {
+  const left = '{"PRIVATE":"one|{count} files"}';
+  const right = '{"PRIVATE":"{count} arquivo|arquivos"}';
+  assert.equal(invoke(t, left, right).exit, 0);
+  const result = invoke(t, left, right, { 'INPUT_PIPE-FORMS': 'true' });
+  assert.equal(result.exit, 1);
+  assert.equal(result.output, 'checked=1\nfindings=2\n');
+  assert.doesNotMatch(result.log, /arquivo|count|PRIVATE/);
+  assert.equal(invoke(t, left, right, { 'INPUT_PIPE-FORMS': 'yes' }).exit, 2);
+});
+
 test('passes a valid pair with spaces in file names', t => {
   const run = invoke(t, a, b);
   assert.equal(run.exit, 0);

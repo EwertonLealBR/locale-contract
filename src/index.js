@@ -11,13 +11,49 @@ function groupBy(tokens, key) {
   return groups;
 }
 
+// A form is selected before interpolation. Scan each one independently and
+// keep all diagnostics relative to the original, unsplit UTF-16 message.
+function scanMessage(text, options) {
+  if (!options.pipeForms || !text.includes('|')) {
+    const result = scan(text, options);
+    return result.reason ? result : { forms: [result] };
+  }
+  const parts = text.split('|', 129);
+  if (parts.length > 128) {
+    return { reason: 'too-many-forms', offset: parts.slice(0, 128).join('|').length };
+  }
+  const forms = [];
+  let start = 0;
+  for (const part of parts) {
+    const form = forms.length + 1;
+    if (!part.trim()) return { reason: 'empty-form', form, offset: start };
+    const result = scan(part, options);
+    if (result.reason) return { ...result, form, offset: start + result.offset };
+    for (const token of result.tokens) token.offset += start;
+    forms.push(result);
+    start += part.length + 1;
+  }
+  return { forms };
+}
+
 function compareText(source, target, options, report) {
-  const left = scan(source, options);
-  const right = scan(target, options);
+  const left = scanMessage(source, options);
+  const right = scanMessage(target, options);
   if (left.reason) report('invalid-source', left);
   if (right.reason) report('invalid-target', right);
   if (left.reason || right.reason) return;
+  if (left.forms.length !== right.forms.length) {
+    report('form-count-changed', { from: left.forms.length, to: right.forms.length });
+    return;
+  }
+  left.forms.forEach((form, i) => {
+    const emit = left.forms.length === 1 ? report :
+      (code, info) => report(code, { form: i + 1, ...info });
+    compareTokens(form, right.forms[i], options, emit);
+  });
+}
 
+function compareTokens(left, right, options, report) {
   // A name can occur in several dialects in the same string. Reserve
   // exact matches first, then same-dialect pairs, then changes of dialect.
   // Each pass uses per-signature stacks, avoiding a search per occurrence.
@@ -84,7 +120,7 @@ export function preflightCatalog(source, options = {}) {
     if (depth > 128) throw new RangeError('Catalog depth exceeds 128');
     if (typeof value === 'string') {
       checked++;
-      const result = scan(value, options);
+      const result = scanMessage(value, options);
       if (result.reason) issues.push({ path, code: 'invalid-source', ...result });
     } else if (value !== null && typeof value === 'object') {
       const keys = Object.keys(value);
@@ -102,7 +138,7 @@ export function preflightCatalog(source, options = {}) {
  * Each structural mismatch stops comparison at the affected subtree.
  * @param {object} source
  * @param {object} target
- * @param {{allowNumbered?: boolean, allowExtra?: boolean, noPrintf?: boolean}} [options]
+ * @param {{allowNumbered?: boolean, allowExtra?: boolean, noPrintf?: boolean, pipeForms?: boolean}} [options]
  * @returns {{checked: number, issues: Array<object>}}
  */
 export function compareLocales(source, target, options = {}) {

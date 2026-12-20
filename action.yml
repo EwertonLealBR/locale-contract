@@ -16,6 +16,9 @@ inputs:
   no-printf:
     description: Skip printf checks
     default: 'false'
+  pipe-forms:
+    description: Compare each pipe-separated form independently
+    default: 'false'
 outputs:
   checked:
     description: Number of string pairs checked
